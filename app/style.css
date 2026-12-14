@@ -1,0 +1,33 @@
+:root { --teal:#0f766e; --teal-d:#115e59; --bg:#f1f5f9; --card:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; }
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; }
+body { font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background:var(--bg); color:var(--ink); }
+.topbar { background:linear-gradient(135deg,var(--teal),#0d9488); color:#fff; padding:14px 16px 12px; }
+.topbar h1 { margin:0; font-size:19px; }
+.topbar .sub { font-size:12px; opacity:.85; }
+.controls { background:var(--card); padding:12px 14px; border-bottom:1px solid var(--line); }
+.row { display:flex; gap:8px; margin:8px 0; }
+.btn { flex:1; border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:10px; padding:10px 8px; font-size:14px; cursor:pointer; }
+.btn:disabled { opacity:.4; cursor:not-allowed; }
+.btn-primary { background:var(--teal); border-color:var(--teal); color:#fff; font-weight:600; }
+.btn-ghost { flex:0 0 auto; }
+.field { display:grid; grid-template-columns:64px 1fr 84px; align-items:center; gap:8px; margin:10px 0; font-size:14px; }
+.field b { text-align:right; color:var(--teal-d); font-variant-numeric:tabular-nums; }
+input[type=range] { width:100%; }
+#map { height:46vh; min-height:260px; width:100%; background:#dbeafe; }
+.stats { display:flex; background:var(--card); border-top:1px solid var(--line); }
+.stat { flex:1; text-align:center; padding:10px 2px; }
+.stat b { display:block; font-size:16px; font-variant-numeric:tabular-nums; color:var(--ink); }
+.stat span { font-size:11px; color:var(--muted); }
+.playback { background:var(--card); border-top:1px solid var(--line); padding:10px 14px; }
+.playback .row { margin:0; }
+select.btn { flex:0 0 76px; }
+.guide { background:var(--card); border-top:1px solid var(--line); }
+.guide summary { padding:12px 14px; font-size:14px; font-weight:600; cursor:pointer; }
+.guide-body { padding:2px 16px 14px; font-size:13px; line-height:1.7; color:#334155; }
+.guide-body h3 { font-size:14px; margin:12px 0 4px; color:var(--ink); }
+.guide-body p { margin:4px 0; }
+.guide-body a { color:var(--teal-d); }
+.warn { color:#b45309; }
+.foot { text-align:center; color:var(--muted); font-size:11px; padding:14px; }
+@media (min-width:720px){ #map{height:56vh;} .controls,.stats,.playback,.guide{max-width:760px;margin:0 auto;width:100%;} }

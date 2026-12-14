@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>运动世界位置模拟器</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>🏃 运动世界位置模拟器</h1>
+    <span class="sub">地图选点 · 轨迹模拟 · GPX 导出</span>
+  </header>
+
+  <section class="controls">
+    <div class="row">
+      <button id="btnLocate" class="btn">📍 用我的位置</button>
+      <button id="btnRandom" class="btn btn-ghost">🎲 换种子</button>
+    </div>
+    <label class="field">
+      <span>目标距离</span>
+      <input id="dist" type="range" min="500" max="10000" step="100" value="2000" />
+      <b id="distVal">2.00 km</b>
+    </label>
+    <label class="field">
+      <span>配速</span>
+      <input id="pace" type="range" min="300" max="600" step="5" value="330" />
+      <b id="paceVal">5'30"/km</b>
+    </label>
+    <div class="row">
+      <button id="btnGenerate" class="btn btn-primary">生成路线</button>
+      <button id="btnExport" class="btn" disabled>⬇ 导出 GPX</button>
+    </div>
+  </section>
+
+  <div id="map"></div>
+
+  <section class="stats">
+    <div class="stat"><b id="stTime">00:00</b><span>用时</span></div>
+    <div class="stat"><b id="stDist">0.00</b><span>公里</span></div>
+    <div class="stat"><b id="stPace">--</b><span>配速</span></div>
+    <div class="stat"><b id="stSpeed">0.0</b><span>km/h</span></div>
+    <div class="stat"><b id="stCadence">--</b><span>步频</span></div>
+  </section>
+
+  <section class="playback">
+    <div class="row">
+      <button id="btnPlay" class="btn btn-primary" disabled>▶ 播放</button>
+      <button id="btnReset" class="btn" disabled>⏮ 重置</button>
+      <select id="speedMul" class="btn">
+        <option value="1">1×</option>
+        <option value="10" selected>10×</option>
+        <option value="60">60×</option>
+        <option value="300">300×</option>
+      </select>
+    </div>
+  </section>
+
+  <section class="guide">
+    <details>
+      <summary>📖 使用指南 / 刷跑方案（点击展开）</summary>
+      <div class="guide-body">
+        <h3>本 APP 能做什么</h3>
+        <p>生成一条以你起点为中心、距离/配速可控的平滑闭环跑步路线，并逐秒模拟出位置、速度、步频、海拔——即「位置模拟」。导出的 GPX 可喂给虚拟定位工具，也可作为协议工具的路由参考。</p>
+        <h3>方案 A：协议级刷跑（免 root，推荐）</h3>
+        <p>用 <a href="https://github.com/liing6666/Sports-simulation" target="_blank" rel="noopener">liing6666/Sports-simulation</a>（Rust，含 Android 构建）或原版 <a href="https://github.com/YanamiNeko/NekoSportsWorldTool" target="_blank" rel="noopener">NekoSportsWorldTool</a>：登录后一键「策略→打卡点→轨迹→提交→验证」，直接与服务器通信，无需伪造 GPS。需自行编译（README 有构建说明）。</p>
+        <h3>方案 B：虚拟定位（需 root）</h3>
+        <p>参考 <a href="https://github.com/alwayslone/Sports-World-Campus" target="_blank" rel="noopener">alwayslone/Sports-World-Campus</a>：Magisk/KernelSU + 冰社 + Fake Location，SELinux 保持 Enforcing。注意运动世界有 4 层模拟定位检测，成功率与 ROM 强相关。</p>
+        <h3>技术参考</h3>
+        <p>逆向报告 <a href="https://github.com/Coaixy/android_wh_physicalfitness_analyse" target="_blank" rel="noopener">Coaixy/android_wh_physicalfitness_analyse</a>；加密信封协议可参考 <a href="https://github.com/Zirconium233/yunForNewVersion" target="_blank" rel="noopener">Zirconium233/yunForNewVersion</a>（SM2/SM4）。</p>
+        <p class="warn">⚠️ 仅用于技术学习与演示，伪造考勤后果自负。</p>
+      </div>
+    </details>
+  </section>
+
+  <footer class="foot">技术学习演示 · 数据仅在本机生成，不联网上传</footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
