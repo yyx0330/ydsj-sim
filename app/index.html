@@ -20,6 +20,11 @@
       <button id="btnLocate" class="btn">📍 用我的位置</button>
       <button id="btnRandom" class="btn btn-ghost">🎲 换种子</button>
     </div>
+    <div class="row">
+      <button id="btnWaypoint" class="btn">📍 必经点：关</button>
+      <button id="btnClearWp" class="btn btn-ghost">🗑 清除必经点</button>
+    </div>
+    <div class="hint" id="wpHint" style="display:none">必经点已开启：在地图上按顺序点选打卡点（紫色圆点），生成路线会自动穿过它们。</div>
     <label class="field">
       <span>目标距离</span>
       <input id="dist" type="range" min="500" max="10000" step="100" value="2000" />
@@ -65,6 +70,7 @@
       <div class="guide-body">
         <h3>本 APP 能做什么</h3>
         <p>生成一条以你起点为中心、距离/配速可控的平滑闭环跑步路线，并逐秒模拟出位置、速度、步频、海拔——即「位置模拟」。导出的 GPX 可喂给虚拟定位工具，也可作为协议工具的路由参考。</p>
+        <p><b>必经点</b>：点「📍 必经点」开启后，在地图上按顺序点选打卡点，生成的路线会自动按顺序穿过它们（注意：目标距离应大于各必经点间直线距离之和）。</p>
         <h3>方案 A：协议级刷跑（免 root，推荐）</h3>
         <p>用 <a href="https://github.com/liing6666/Sports-simulation" target="_blank" rel="noopener">liing6666/Sports-simulation</a>（Rust，含 Android 构建）或原版 <a href="https://github.com/YanamiNeko/NekoSportsWorldTool" target="_blank" rel="noopener">NekoSportsWorldTool</a>：登录后一键「策略→打卡点→轨迹→提交→验证」，直接与服务器通信，无需伪造 GPS。需自行编译（README 有构建说明）。</p>
         <h3>方案 B：虚拟定位（需 root）</h3>

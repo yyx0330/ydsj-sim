@@ -40,6 +40,59 @@ function generateLoop(startLat,startLng,distanceMeters,seed){
   return route; // 首尾闭合（末点==首点）
 }
 
+/* ============ 必经点路线：按顺序穿过给定点 ============ */
+function pathLength(pts){
+  let l=0; for(let i=1;i<pts.length;i++) l+=distance(pts[i-1],pts[i]); return l;
+}
+
+function generateSegment(a, b, targetLen, rng){
+  const straight=distance(a,b);
+  if(straight<2) return [{lat:a.lat,lng:a.lng},{lat:b.lat,lng:b.lng}];
+  const cosLat=Math.max(0.2, Math.cos(a.lat*PI/180));
+  const mLat=111320, mLng=111320*cosLat;
+  const bE=(b.lng-a.lng)*mLng, bN=(b.lat-a.lat)*mLat;
+  const segLen=Math.hypot(bE,bN)||1;
+  const pE=-bN/segLen, pN=bE/segLen; // 垂直方向单位向量（米）
+  const extra=Math.max(0, targetLen-straight);
+  // 摆动幅度：extra ≈ (πA)²/(4·straight) => A = √(4·straight·extra)/π
+  let ampM = extra>0 ? Math.sqrt(4*straight*extra)/PI : 6;
+  ampM = Math.min(ampM, 400);
+  const n=Math.max(24, Math.round(Math.max(straight,targetLen)/6));
+  const f1=0.85+0.3*rng(), ph2=rng()*PI;
+  const raw=[];
+  for(let k=0;k<=n;k++){
+    const t=k/n;
+    const off=Math.sin(t*PI)*f1 + 0.10*Math.sin(t*2*PI+ph2)*Math.sin(t*PI);
+    raw.push({E:bE*t+pE*ampM*off, N:bN*t+pN*ampM*off});
+  }
+  // 校准：测量实际长度并按需缩放垂直偏移，使总长≈targetLen
+  let curLen=0; for(let k=1;k<raw.length;k++) curLen+=Math.hypot(raw[k].E-raw[k-1].E, raw[k].N-raw[k-1].N);
+  if(targetLen>straight+1 && curLen>straight+1){
+    const factor=Math.sqrt((targetLen-straight)/(curLen-straight));
+    for(let k=1;k<raw.length-1;k++){
+      const t=k/n;
+      raw[k]={E:bE*t+(raw[k].E-bE*t)*factor, N:bN*t+(raw[k].N-bN*t)*factor};
+    }
+  }
+  return raw.map(p=>({lat:a.lat+p.N/mLat, lng:a.lng+p.E/mLng}));
+}
+
+function generateWaypointRoute(start, wps, distanceMeters, seed){
+  const via=[{lat:start.lat,lng:start.lng}].concat(wps.map(w=>({lat:w.lat,lng:w.lng})), [{lat:start.lat,lng:start.lng}]);
+  const segLens=[];
+  for(let i=1;i<via.length;i++) segLens.push(distance(via[i-1],via[i]));
+  const totalStraight=segLens.reduce((a,b)=>a+b,0)||1;
+  const rng=mulberry32(seed>>>0);
+  const route=[];
+  for(let i=1;i<via.length;i++){
+    const segTarget=distanceMeters*(segLens[i-1]/totalStraight);
+    const seg=generateSegment(via[i-1], via[i], segTarget, rng);
+    if(route.length===0) route.push(seg[0]);
+    for(let k=1;k<seg.length;k++) route.push(seg[k]);
+  }
+  return route;
+}
+
 /* ============ 速度剖面（暖身 + 波动 + 末段冲刺） ============ */
 function buildSpeedProfile(totalSec, baseSpeed){
   const arr=[];
@@ -137,6 +190,10 @@ let anim={playing:false, t:0, raf:0, last:0};
 let seed=(Date.now()%100000);
 let coordSys='wgs84';
 let userPicked=false;
+let waypoints=[];        // 必经点 [{lat,lng}]
+let waypointMode=false;  // 是否处于「添加必经点」模式
+let wpMarkers=[];        // 必经点标记
+let wpLine=null;         // 必经点预览虚线
 
 function fmtDur(s){ s=Math.floor(s); const m=Math.floor(s/60), ss=s%60; return `${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`; }
 function fmtPace(spd){ if(!spd||spd<=0.1) return '--'; const s=1000/spd; const m=Math.floor(s/60), ss=Math.round(s%60); return `${m}'${String(ss).padStart(2,'0')}"`; }
@@ -147,7 +204,10 @@ function initMap(){
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom:19, attribution:'&copy; OpenStreetMap'
   }).addTo(map);
-  map.on('click', e=>{ userPicked=true; setStart(e.latlng.lat, e.latlng.lng); });
+  map.on('click', e=>{
+    if(waypointMode){ addWaypoint(e.latlng.lat, e.latlng.lng); }
+    else { userPicked=true; setStart(e.latlng.lat, e.latlng.lng); }
+  });
   setStart(30.0, 114.0); // 默认起点，打开即可直接生成
   if(navigator.geolocation){ navigator.geolocation.getCurrentPosition(
     pos=>{ if(!userPicked){ setStart(pos.coords.latitude, pos.coords.longitude); map.setView([pos.coords.latitude,pos.coords.longitude],16); } },
@@ -159,6 +219,39 @@ let startMarker=null;
 function setStart(lat,lng){
   if(startMarker) map.removeLayer(startMarker);
   startMarker=L.marker([lat,lng]).addTo(map).bindPopup('起点').openPopup();
+  drawWpPreview();
+}
+
+function addWaypoint(lat,lng){
+  waypoints.push({lat,lng});
+  const m=L.circleMarker([lat,lng], {radius:8, color:'#7c3aed', weight:2, fillColor:'#7c3aed', fillOpacity:1})
+    .addTo(map).bindTooltip('必经点 '+waypoints.length);
+  wpMarkers.push(m);
+  drawWpPreview();
+  const cnt=document.getElementById('wpCount'); if(cnt) cnt.textContent=waypoints.length;
+}
+
+function drawWpPreview(){
+  if(wpLine) map.removeLayer(wpLine);
+  const pts=[];
+  if(startMarker){ const s=startMarker.getLatLng(); pts.push([s.lat,s.lng]); }
+  pts.push(...waypoints.map(p=>[p.lat,p.lng]));
+  if(pts.length>=2){ wpLine=L.polyline(pts, {color:'#7c3aed', weight:2, dashArray:'6,6', opacity:0.8}).addTo(map); }
+}
+
+function clearWaypoints(){
+  wpMarkers.forEach(m=>map.removeLayer(m));
+  wpMarkers=[]; waypoints=[];
+  if(wpLine){ map.removeLayer(wpLine); wpLine=null; }
+  const cnt=document.getElementById('wpCount'); if(cnt) cnt.textContent='0';
+}
+
+function toggleWaypointMode(){
+  waypointMode=!waypointMode;
+  const b=document.getElementById('btnWaypoint');
+  b.textContent=waypointMode?'📍 必经点：开（点地图添加）':'📍 必经点：关';
+  b.classList.toggle('btn-primary', waypointMode);
+  const h=document.getElementById('wpHint'); if(h) h.style.display=waypointMode?'block':'none';
 }
 
 /* ============ 生成 & 播放 ============ */
@@ -167,7 +260,9 @@ function generate(){
   const latlng=startMarker.getLatLng();
   const dist=parseInt(document.getElementById('dist').value,10);
   const pace=parseInt(document.getElementById('pace').value,10);
-  route=generateLoop(latlng.lat, latlng.lng, dist, seed);
+  route = waypoints.length>0
+    ? generateWaypointRoute({lat:latlng.lat,lng:latlng.lng}, waypoints, dist, seed)
+    : generateLoop(latlng.lat, latlng.lng, dist, seed);
   track=buildTrack(route, dist, pace);
   drawRoute();
   anim.t=0; anim.playing=false; updateStats(track[0],0);
@@ -225,6 +320,8 @@ function bind(){
     navigator.geolocation.getCurrentPosition(pos=>{ userPicked=true; setStart(pos.coords.latitude,pos.coords.longitude); map.setView([pos.coords.latitude,pos.coords.longitude],16); }, ()=>alert('定位失败，请手动点地图选点'), {enableHighAccuracy:true, timeout:10000});
   });
   document.getElementById('btnRandom').addEventListener('click', ()=>{ seed=(Date.now()%100000); });
+  document.getElementById('btnWaypoint').addEventListener('click', toggleWaypointMode);
+  document.getElementById('btnClearWp').addEventListener('click', clearWaypoints);
   document.getElementById('dist').addEventListener('input', e=>{ document.getElementById('distVal').textContent=(parseInt(e.target.value,10)/1000).toFixed(2)+' km'; });
   document.getElementById('pace').addEventListener('input', e=>{ const s=parseInt(e.target.value,10); const m=Math.floor(s/60), ss=s%60; document.getElementById('paceVal').textContent=`${m}'${String(ss).padStart(2,'0')}"/km`; });
   document.getElementById('btnGenerate').addEventListener('click', generate);
